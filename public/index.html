@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EcoRoute — Enterprise Spatial & Carbon Dispatch Console</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Leaflet Map CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'sans-serif'],
+                        outfit: ['Outfit', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Sleek scrollbar styling for professional dashboard */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+        .leaflet-container {
+            background: #090d16 !important;
+        }
+    </style>
+</head>
+<body class="bg-[#0b0f19] text-slate-100 min-h-screen font-sans antialiased selection:bg-emerald-500/20 selection:text-emerald-300">
+    
+    <!-- Dashboard Shell Layout -->
+    <div class="min-h-screen flex flex-col">
+        
+        <!-- Header Banner/Navigation -->
+        <header class="bg-[#0f172a] border-b border-slate-800/80 sticky top-0 z-[1000] px-6 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <!-- Main Logo -->
+                <div class="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center text-slate-950 font-outfit font-extrabold text-lg shadow-lg shadow-emerald-500/20">
+                    ER
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold font-outfit text-slate-100 flex items-center gap-2">
+                        EcoRoute <span class="text-xs font-semibold px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">Enterprise</span>
+                    </h1>
+                    <p class="text-[10px] text-slate-500 font-medium">Spatial Logistics & Carbon Routing Engine</p>
+                </div>
+            </div>
+
+            <!-- Header Status Metrics -->
+            <div class="flex items-center gap-6 text-xs">
+                <div class="hidden md:flex items-center gap-2 border-r border-slate-800 pr-6">
+                    <span class="text-slate-500">API Link:</span>
+                    <span class="font-semibold text-emerald-400 flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                        Active
+                    </span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-slate-500">Current Fleet Mode:</span>
+                    <span class="font-semibold text-slate-300">Eco-Priority Dispatch</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Workspace -->
+        <main class="flex-1 grid grid-cols-1 xl:grid-cols-12 gap-6 p-6 overflow-hidden">
+            
+            <!-- Left Panel: Form & Inputs (4/12 Grid) -->
+            <section class="xl:col-span-4 bg-[#0f172a] border border-slate-800/80 rounded-xl p-6 flex flex-col space-y-6 shadow-xl h-fit">
+                <div>
+                    <h2 class="text-sm font-bold uppercase tracking-wider text-slate-400 mb-1">Dispatch Controls</h2>
+                    <p class="text-xs text-slate-500">Specify delivery route details and upload the cargo hold manifest.</p>
+                </div>
+
+                <form id="dispatchForm" class="space-y-5">
+                    <!-- Vehicle Config -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Fleet Vehicle Type</label>
+                        <select id="vehicleType" class="w-full bg-[#090d16] border border-slate-800 rounded-lg p-2.5 text-xs text-slate-300 focus:outline-none focus:border-emerald-500 transition-colors">
+                            <option value="diesel">Standard Transit Diesel Van (Fuel consumption: ~22 MPG)</option>
+                            <option value="electric">EV Cargo Transit Van (Energy consumption: ~34 kWh/100mi)</option>
+                            <option value="heavy">Class 8 Rigid Box Truck (Fuel consumption: ~8 MPG)</option>
+                        </select>
+                    </div>
+
+                    <!-- Address Stops -->
+                    <div>
+                        <div class="flex justify-between items-center mb-2">
+                            <label class="text-xs font-bold text-slate-400 uppercase tracking-wider">Delivery stops</label>
+                            <button type="button" onclick="loadSampleData()" class="text-[10px] text-emerald-400 hover:text-emerald-300 font-semibold transition-colors">
+                                Use Sample stops
+                            </button>
+                        </div>
+                        <textarea id="stopsInput" rows="5" 
+                            class="w-full p-3 bg-[#090d16] border border-slate-800 rounded-lg focus:outline-none focus:border-emerald-500 text-slate-200 text-xs font-mono transition-colors resize-none placeholder-slate-700"
+                            placeholder="Enter delivery addresses (one per line)..."></textarea>
+                    </div>
+
+                    <!-- Cargo Manifest File Uploader -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Cargo Layout Photo</label>
+                        
+                        <div id="dropzone" class="border border-slate-800 hover:border-emerald-500/60 rounded-lg p-4 transition-all bg-[#090d16] text-center cursor-pointer group">
+                            <input type="file" id="imageInput" accept="image/*" class="hidden" />
+                            
+                            <!-- Prompt state -->
+                            <div class="space-y-2" id="promptDisplay">
+                                <svg class="w-6 h-6 text-slate-500 group-hover:text-emerald-400 mx-auto transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                                <p class="text-xs text-slate-400">Click to upload cargo camera snapshot</p>
+                                <p class="text-[9px] text-slate-600">Supports JPG, PNG, WebP (captured inside vehicle cargo bay)</p>
+                            </div>
+
+                            <!-- Selected state -->
+                            <div class="hidden flex items-center gap-3 text-left" id="selectedDisplay">
+                                <div class="w-12 h-12 rounded border border-slate-800 overflow-hidden bg-slate-950 flex-shrink-0">
+                                    <img id="imagePreview" src="" alt="Thumbnail" class="w-full h-full object-cover">
+                                </div>
+                                <div class="truncate flex-1">
+                                    <p id="fileName" class="text-xs font-semibold text-emerald-400 truncate"></p>
+                                    <p id="fileSize" class="text-[10px] text-slate-500"></p>
+                                </div>
+                                <button type="button" id="removeFileBtn" class="text-slate-500 hover:text-rose-400 p-1 rounded hover:bg-slate-900 transition-colors">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Dispatch Optimization Action Button -->
+                    <button type="submit" id="submitBtn" class="w-full py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-lg text-xs uppercase tracking-wider transition-all shadow-lg shadow-emerald-500/10 flex items-center justify-center gap-2">
+                        <span id="btnText">Optimize Load & Dispatch</span>
+                        <div id="btnSpinner" class="hidden w-4 h-4 border-2 border-slate-950 border-t-transparent rounded-full animate-spin"></div>
+                    </button>
+                </form>
+            </section>
+
+            <!-- Right Workspace Console (8/12 Grid) -->
+            <section class="xl:col-span-8 flex flex-col space-y-6">
+                
+                <!-- Map Container Card -->
+                <div class="bg-[#0f172a] border border-slate-800/80 rounded-xl overflow-hidden shadow-xl">
+                    <div class="px-5 py-3 border-b border-slate-800/80 flex items-center justify-between bg-slate-950/30">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Interactive Dispatch Map</h3>
+                        <span id="mapStatus" class="text-[10px] text-slate-500">Awaiting dispatch execution</span>
+                    </div>
+                    <div id="map" class="w-full h-[360px]"></div>
+                </div>
+
+                <!-- Lower Output Console: Tabbed Plan Panels -->
+                <div class="bg-[#0f172a] border border-slate-800/80 rounded-xl p-6 shadow-xl flex-1 flex flex-col">
+                    
+                    <!-- Tabs Navigation -->
+                    <div class="flex items-center gap-6 border-b border-slate-800/80 pb-3 mb-5 text-xs font-bold uppercase tracking-wider text-slate-500">
+                        <button id="tabBtnDirectives" class="text-emerald-400 border-b-2 border-emerald-500 pb-3.5 -mb-4 transition-all">
+                            Dispatch Plan & Directives
+                        </button>
+                        <button id="tabBtnBlueprint" class="hover:text-slate-200 pb-3.5 -mb-4 transition-all">
+                            Cargo Bay Blueprint
+                        </button>
+                        <button id="tabBtnEfficiency" class="hover:text-slate-200 pb-3.5 -mb-4 transition-all">
+                            Efficiency Analytics
+                        </button>
+                    </div>
+
+                    <!-- Tab Panel 1: Directives & Sequence -->
+                    <div id="tabPanelDirectives" class="space-y-6 flex-1">
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            
+                            <!-- Detailed instructions -->
+                            <div class="md:col-span-2 space-y-2">
+                                <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Driver Unpacking Directives</h4>
+                                <div id="unpackingDirective" class="bg-[#090d16] border border-slate-800/60 p-4 rounded-lg text-xs text-slate-400 leading-relaxed min-h-[140px]">
+                                    Unpacking instructions will be generated here by analyzing the loading order of packages in your uploaded cargo photograph.
+                                </div>
+                            </div>
+                            
+                            <!-- Stop Sequence list -->
+                            <div class="space-y-2">
+                                <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Optimized Sequence Priority</h4>
+                                <div class="bg-[#090d16] border border-slate-800/60 p-4 rounded-lg min-h-[140px]">
+                                    <ul id="sequenceList" class="space-y-2 text-xs text-slate-400">
+                                        <li class="italic text-slate-600">No optimized waypoints loaded.</li>
+                                    </ul>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+
+                    <!-- Tab Panel 2: 2D Truck Blueprint -->
+                    <div id="tabPanelBlueprint" class="hidden flex-1 flex-col justify-center items-center py-4">
+                        <div class="w-full max-w-lg bg-[#090d16] border border-slate-800 rounded-xl p-5 flex flex-col items-center">
+                            <span class="text-[10px] text-slate-500 uppercase tracking-wider mb-4 font-mono">Truck Spatial Layout Blueprint</span>
+                            
+                            <div class="w-full max-w-xs border border-slate-800 rounded-xl p-3 bg-slate-950/50">
+                                <div class="w-1/2 mx-auto h-4 bg-slate-800 rounded-t-lg border border-slate-700 text-[8px] text-center text-slate-500 flex items-center justify-center font-bold tracking-widest mb-3">
+                                    CABIN (FRONT)
+                                </div>
+                                
+                                <!-- Cargo Grid layout -->
+                                <div id="blueprintGrid" class="grid grid-cols-2 gap-2 bg-slate-950 p-2 border border-slate-800/80 rounded-lg min-h-36">
+                                    <div class="col-span-2 flex items-center justify-center text-slate-600 text-xs italic">
+                                        Blueprint loading map will render after analysis.
+                                    </div>
+                                </div>
+
+                                <div class="w-1/2 mx-auto h-3 bg-slate-800 rounded-b-lg border border-slate-700 text-[8px] text-center text-slate-500 flex items-center justify-center font-bold tracking-widest mt-3">
+                                    TAILGATE (DOOR)
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tab Panel 3: Charts & Carbon Stats -->
+                    <div id="tabPanelEfficiency" class="hidden flex-1 space-y-6">
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+                            
+                            <!-- KPI metrics -->
+                            <div class="md:col-span-4 space-y-4">
+                                <div class="bg-[#090d16] border border-slate-800 p-4 rounded-lg">
+                                    <span class="text-[10px] text-slate-500 uppercase tracking-wider block">Carbon Offset Reduction</span>
+                                    <span id="statCarbonSavings" class="text-2xl font-extrabold text-emerald-400 font-outfit">0%</span>
+                                </div>
+                                <div class="bg-[#090d16] border border-slate-800 p-4 rounded-lg">
+                                    <span class="text-[10px] text-slate-500 uppercase tracking-wider block">Estimated Fuel Saved</span>
+                                    <span id="statFuelSaved" class="text-xl font-bold text-slate-200 font-outfit">0.0 gal</span>
+                                </div>
+                                <div class="bg-[#090d16] border border-slate-800 p-4 rounded-lg">
+                                    <span class="text-[10px] text-slate-500 uppercase tracking-wider block">Annualized Carbon Credit Equivalent</span>
+                                    <span id="statTreeOffset" class="text-xl font-bold text-slate-200 font-outfit">0.0 trees</span>
+                                </div>
+                            </div>
+
+                            <!-- Chart container -->
+                            <div class="md:col-span-8 bg-[#090d16] border border-slate-800 p-4 rounded-lg">
+                                <span class="text-[10px] text-slate-500 uppercase tracking-wider block mb-3 font-semibold">Standard vs. EcoRoute Carbon Comparison (kg CO2)</span>
+                                <div class="relative h-48 w-full flex items-center justify-center">
+                                    <canvas id="efficiencyChart"></canvas>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- JavaScript Execution Logic -->
+    <script>
+        let map;
+        let routeLine = null;
+        let routeMarkers = [];
+        let efficiencyChart = null;
+
+        // Initialize Map setup
+        function initMap() {
+            // Default center at New York City center
+            map = L.map('map', { zoomControl: false }).setView([40.7580, -73.9855], 12);
+
+            // Serve Dark Matter styled map tiles
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+                subdomains: 'abcd',
+                maxZoom: 19
+            }).addTo(map);
+
+            L.control.zoom({ position: 'bottomright' }).addTo(map);
+        }
+
+        // Initialize Chart.js comparing emissions
+        function updateChart(standardEmissions = 0, optimizedEmissions = 0) {
+            const ctx = document.getElementById('efficiencyChart').getContext('2d');
+            
+            if (efficiencyChart) {
+                efficiencyChart.destroy();
+            }
+
+            efficiencyChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Standard Dispatch Routing', 'EcoRoute Carbon Optimized'],
+                    datasets: [{
+                        label: 'Estimated Carbon Emissions (kg CO2)',
+                        data: [standardEmissions, optimizedEmissions],
+                        backgroundColor: [
+                            'rgba(244, 63, 94, 0.7)',   // Standard = Soft Red
+                            'rgba(16, 185, 129, 0.75)'  // EcoRoute = Emerald
+                        ],
+                        borderColor: [
+                            '#f43f5e',
+                            '#10b981'
+                        ],
+                        borderWidth: 1,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                            ticks: { color: '#64748b', font: { size: 9 } }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: '#94a3b8', font: { size: 10 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Tab selection logic
+        const tabs = {
+            directives: {
+                btn: document.getElementById('tabBtnDirectives'),
+                panel: document.getElementById('tabPanelDirectives')
+            },
+            blueprint: {
+                btn: document.getElementById('tabBtnBlueprint'),
+                panel: document.getElementById('tabPanelBlueprint')
+            },
+            efficiency: {
+                btn: document.getElementById('tabBtnEfficiency'),
+                panel: document.getElementById('tabPanelEfficiency')
+            }
+        };
+
+        Object.keys(tabs).forEach(key => {
+            tabs[key].btn.addEventListener('click', () => {
+                // Remove active styling from all buttons
+                Object.keys(tabs).forEach(k => {
+                    tabs[k].btn.className = "hover:text-slate-200 pb-3.5 -mb-4 transition-all";
+                    tabs[k].panel.classList.add('hidden');
+                });
+                // Add active styling to current button
+                tabs[key].btn.className = "text-emerald-400 border-b-2 border-emerald-500 pb-3.5 -mb-4 transition-all";
+                tabs[key].panel.classList.remove('hidden');
+            });
+        });
+
+        // Load Sample Stops helper
+        function loadSampleData() {
+            document.getElementById('stopsInput').value = "Times Square, New York, NY\nEmpire State Building, New York, NY\nCentral Park Zoo, New York, NY\nPenn Plaza, New York, NY";
+            document.getElementById('mapStatus').textContent = "Sample stops loaded. Upload manifest image to optimize.";
+        }
+
+        // File Uploader Event Bindings
+        const dropzone = document.getElementById('dropzone');
+        const fileInput = document.getElementById('imageInput');
+        const promptDisplay = document.getElementById('promptDisplay');
+        const selectedDisplay = document.getElementById('selectedDisplay');
+        const fileNameEl = document.getElementById('fileName');
+        const fileSizeEl = document.getElementById('fileSize');
+        const removeFileBtn = document.getElementById('removeFileBtn');
+        const imagePreview = document.getElementById('imagePreview');
+
+        dropzone.addEventListener('click', () => fileInput.click());
+        dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('border-emerald-500', 'bg-slate-950/60'); });
+        dropzone.addEventListener('dragleave', () => dropzone.classList.remove('border-emerald-500', 'bg-slate-950/60'));
+        dropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('border-emerald-500', 'bg-slate-950/60');
+            if (e.dataTransfer.files.length) {
+                fileInput.files = e.dataTransfer.files;
+                handleFileSelected(e.dataTransfer.files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length) {
+                handleFileSelected(e.target.files[0]);
+            }
+        });
+
+        removeFileBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            fileInput.value = '';
+            selectedDisplay.classList.add('hidden');
+            promptDisplay.classList.remove('hidden');
+            imagePreview.src = '';
+        });
+
+        function handleFileSelected(file) {
+            fileNameEl.textContent = file.name;
+            const sizeInMb = (file.size / (1024 * 1024)).toFixed(2);
+            fileSizeEl.textContent = `${sizeInMb} MB`;
+            
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                imagePreview.src = e.target.result;
+                promptDisplay.classList.add('hidden');
+                selectedDisplay.classList.remove('hidden');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Helper function for geocoding address array sequentially with throttling
+        async function geocodeAddresses(addressList) {
+            const coordinates = [];
+            document.getElementById('mapStatus').textContent = "Resolving spatial dispatch coordinates...";
+            
+            for (let i = 0; i < addressList.length; i++) {
+                const address = addressList[i];
+                try {
+                    // Inject a sleep interval to comply with OpenStreetMap Nominatim request rate limits
+                    if (i > 0) await new Promise(resolve => setTimeout(resolve, 850));
+
+                    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(address)}`);
+                    const data = await res.json();
+                    if (data && data.length > 0) {
+                        coordinates.push({
+                            lat: parseFloat(data[0].lat),
+                            lon: parseFloat(data[0].lon),
+                            name: address
+                        });
+                    }
+                } catch (err) {
+                    console.error("Geocoding failed for stop: " + address, err);
+                }
+            }
+            return coordinates;
+        }
+
+        // Form Submit Optimization flow
+        document.getElementById('dispatchForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const submitBtn = document.getElementById('submitBtn');
+            const btnText = document.getElementById('btnText');
+            const btnSpinner = document.getElementById('btnSpinner');
+            const stopsInput = document.getElementById('stopsInput').value;
+            const imageFile = fileInput.files[0];
+
+            const stopsArray = stopsInput.split('\n').filter(s => s.trim() !== '');
+
+            if (stopsArray.length === 0) {
+                alert("Please input at least one delivery destination address.");
+                return;
+            }
+            if (!imageFile) {
+                alert("Please select or drop a cargo hold snapshot image.");
+                return;
+            }
+
+            // Set loading state
+            submitBtn.disabled = true;
+            btnText.textContent = "Analyzing spatial loading...";
+            btnSpinner.classList.remove('hidden');
+            document.getElementById('mapStatus').textContent = "Executing AI multimodal engine...";
+
+            const formData = new FormData();
+            formData.append('cargoImage', imageFile);
+            formData.append('stops', JSON.stringify(stopsArray));
+
+            try {
+                // Submit manifest payload to Express backend API endpoint
+                const res = await fetch('/api/optimize', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await res.json();
+                if (data.error) throw new Error(data.error);
+
+                document.getElementById('mapStatus').textContent = "API optimization successfully resolved.";
+
+                // 1. Render directives & sequence text
+                document.getElementById('unpackingDirective').textContent = data.unpackingInstructions;
+
+                const sequenceListEl = document.getElementById('sequenceList');
+                sequenceListEl.innerHTML = '';
+                data.unloadingOrder.forEach((item, index) => {
+                    const li = document.createElement('li');
+                    li.className = "flex items-start gap-2 bg-[#090d16] p-2.5 rounded-lg border border-slate-800/80";
+                    li.innerHTML = `
+                        <span class="flex-shrink-0 w-4 h-4 rounded bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-mono text-[10px] flex items-center justify-center font-bold">
+                            ${index + 1}
+                        </span>
+                        <span class="text-slate-300 text-[11px] leading-relaxed">${item}</span>
+                    `;
+                    sequenceListEl.appendChild(li);
+                });
+
+                // 2. Render Truck Bed Blueprint Load Map
+                const blueprintGrid = document.getElementById('blueprintGrid');
+                blueprintGrid.innerHTML = '';
+                const loadColors = [
+                    "bg-rose-500/10 border-rose-500/30 text-rose-400",
+                    "bg-cyan-500/10 border-cyan-500/30 text-cyan-400",
+                    "bg-emerald-500/10 border-emerald-500/30 text-emerald-400",
+                    "bg-amber-500/10 border-amber-500/30 text-amber-400"
+                ];
+
+                data.unloadingOrder.forEach((item, index) => {
+                    const boxName = item.split("(")[0].split(":")[0].substring(0, 18).trim();
+                    const el = document.createElement('div');
+                    const colorIndex = index % loadColors.length;
+                    el.className = `${loadColors[colorIndex]} col-span-1 h-14 border rounded-lg flex flex-col items-center justify-center font-bold text-[9px] shadow-lg`;
+                    el.innerHTML = `
+                        <div class="opacity-90">P${data.unloadingOrder.length - index}</div>
+                        <div class="text-[8px] opacity-75 font-normal truncate max-w-full px-1">${boxName}</div>
+                    `;
+                    blueprintGrid.appendChild(el);
+                });
+
+                // 3. Perform geocoding to plot route waypoints onto Map
+                // Clear existing map layers
+                if (routeLine) {
+                    map.removeLayer(routeLine);
+                    routeLine = null;
+                }
+                routeMarkers.forEach(m => map.removeLayer(m));
+                routeMarkers = [];
+
+                const coords = await geocodeAddresses(data.optimizedWaypoints);
+
+                if (coords.length >= 2) {
+                    const latlngs = coords.map(c => [c.lat, c.lon]);
+                    map.fitBounds(L.latLngBounds(latlngs), { padding: [50, 50] });
+
+                    coords.forEach((c, index) => {
+                        let markerColor = "#f59e0b"; // intermediate stops = amber
+                        if (index === 0) markerColor = "#10b981"; // start = green
+                        if (index === coords.length - 1) markerColor = "#ef4444"; // end = red
+
+                        const customIcon = L.divIcon({
+                            className: 'custom-div-icon',
+                            html: `<div class="w-6 h-6 rounded-full border border-slate-950 flex items-center justify-center font-mono font-bold text-[10px] text-white shadow-lg" style="background-color: ${markerColor};">${index + 1}</div>`,
+                            iconSize: [24, 24],
+                            iconAnchor: [12, 12]
+                        });
+
+                        const marker = L.marker([c.lat, c.lon], { icon: customIcon }).addTo(map);
+                        marker.bindPopup(`<b class="text-slate-900 text-xs">${c.name}</b>`);
+                        routeMarkers.push(marker);
+                    });
+
+                    // Render optimized polyline path
+                    routeLine = L.polyline(latlngs, {
+                        color: '#10b981',
+                        weight: 4,
+                        opacity: 0.8,
+                        dashArray: '4, 6',
+                        lineCap: 'round',
+                        lineJoin: 'round'
+                    }).addTo(map);
+
+                    document.getElementById('mapStatus').textContent = `Route mapped across ${coords.length} locations.`;
+                } else {
+                    document.getElementById('mapStatus').textContent = "Route optimization completed (insufficient coordinate resolution to render polyline map).";
+                }
+
+                // 4. Calculate Efficiency Metrics & Update Chart
+                const vehicle = document.getElementById('vehicleType').value;
+                const stopsCount = data.optimizedWaypoints.length;
+                
+                // Set default fuel constants based on vehicle profile selection
+                let stdCarbonRate = 4.2; 
+                let optCarbonRate = 2.8; 
+                if (vehicle === 'heavy') {
+                    stdCarbonRate = 11.5;
+                    optCarbonRate = 7.4;
+                } else if (vehicle === 'electric') {
+                    stdCarbonRate = 3.6; // Carbon equivalent based on power grid source avg
+                    optCarbonRate = 2.2;
+                }
+
+                const stdValue = (stopsCount * stdCarbonRate).toFixed(1);
+                const optValue = (stopsCount * optCarbonRate).toFixed(1);
+                const carbonSavedPct = Math.round((1 - (optValue / stdValue)) * 100);
+                const fuelSaved = ((stdValue - optValue) / 8.9).toFixed(1); // average carbon density math
+                const treeOffset = ((stdValue - optValue) * 0.045).toFixed(2);
+
+                document.getElementById('statCarbonSavings').textContent = `${carbonSavedPct}%`;
+                document.getElementById('statFuelSaved').textContent = `${fuelSaved} ${vehicle === 'electric' ? 'kWh' : 'gal'}`;
+                document.getElementById('statTreeOffset').textContent = `${treeOffset} trees`;
+
+                updateChart(parseFloat(stdValue), parseFloat(optValue));
+
+                // Auto switch tabs to Efficiency to showcase the data
+                tabs.directives.btn.click();
+
+            } catch (err) {
+                console.error("Pipeline failure:", err);
+                document.getElementById('mapStatus').textContent = "Pipeline execution error.";
+                alert("Optimization Pipeline failed: " + err.message);
+            } finally {
+                // Reset button state
+                submitBtn.disabled = false;
+                btnText.textContent = "Optimize Load & Dispatch";
+                btnSpinner.classList.add('hidden');
+            }
+        });
+
+        // Initialize empty chart and Map on page load
+        window.addEventListener('load', () => {
+            initMap();
+            updateChart(0, 0);
+        });
+    </script>
+</body>
+</html>
